@@ -1,11 +1,26 @@
 Mouseover Detail Viewer 更新内容
 ========================================
 
-■ 更新した後にすること
+■ 更新する時にすること
 
-① 開いたままのトレード画面で、F5 キーを押して読み込み直す
-② トレード画面の右下に表示される「効果データ ★ 新しいデータがあります」を押す
-・日本語画面と英語画面の両方を使う時は、それぞれの画面で②を行ってください。
+① Tampermonkey の更新画面が開いた時は、一番左の「更新」ボタンを押す
+② 開いたままのトレード画面で、F5 キーを押して読み込み直す
+③ トレード画面の右下で点滅する「効果データ ★ 新しいデータがあります」を押す
+・日本語画面と英語画面の両方を使う時は、それぞれの画面で③を行ってください。
+
+
+■ 1.4.0(1.3.0 からの更新内容)
+
+【追加内容】
+・POE2 の日本語画面でも、効果を表示するようにしました。
+・POE2 特有の言葉(ルーンファザーの挑戦・ソウルモッドなど)の説明を表示するようにしました。
+・透明化・幸運などの言葉と、ジェム・チンキなどのアイテムの行でも、説明を表示するようにしました。
+
+【変更点】
+・データの取得・更新が必要な時は、トレード画面の右下で「効果データ ★」ボタンが点滅するようにしました。
+
+【修正した不具合】
+・一部の行で、行の内容と違う効果が表示される不具合と、効果が表示されない不具合を修正しました。
 
 
 ■ 1.3.0(1.2.1 からの更新内容)
@@ -27,11 +42,26 @@ Mouseover Detail Viewer 更新内容
 English
 ========================================
 
-■ After updating
+■ When updating
 
-① On a trade page that is already open, press F5 to reload it
-② Click "Detail data ★ New data available" shown at the bottom right of the trade page
-・If you use both the Japanese and the English trade pages, do step ② on each of them.
+① If a Tampermonkey update screen opens, click the "Update" button on the far left
+② On a trade page that is already open, press F5 to reload it
+③ Click "Detail data ★ New data available" blinking at the bottom right of the trade page
+・If you use both the Japanese and the English trade pages, do step ③ on each of them.
+
+
+■ 1.4.0 (updates since 1.3.0)
+
+【Additions】
+・Effects are now also shown on the Japanese POE2 trade page.
+・Words specific to POE2 (such as Runefather's Challenge and Soul modifiers) are now explained.
+・Explanations are now also shown for words such as Phasing and Lucky, and for the lines of items such as gems and tinctures.
+
+【Changes】
+・The "Detail data ★" button at the bottom right of the trade page now blinks when data needs to be downloaded or updated.
+
+【Fixes】
+・Fixed some lines showing effects that did not match the line, and some lines not showing their effects.
 
 
 ■ 1.3.0 (updates since 1.2.1)

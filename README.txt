@@ -8,7 +8,7 @@ POEDB などで調べ直す手間を軽減させます。
 この機能を動作させるために、別途ブラウザ用の拡張機能(Tampermonkey)を使用します。
 Mouseover Detail Viewer はその拡張機能の土台を利用して動作するスクリプトです。
 
-Path of Exile と Path of Exile 2 の、両方のトレード画面で使えます(POE2 は公式データの都合により正式リリース後に表示内容が増える予定です。特に日本語データは現状非常に少ない翻訳データとなっています)。
+Path of Exile と Path of Exile 2 の、両方のトレード画面で使えます(POE2 は公式データの都合により正式リリース後に表示内容が増える予定です)。
 
 (English follows below.)
 
@@ -21,7 +21,10 @@ Path of Exile と Path of Exile 2 の、両方のトレード画面で使えま�
 ・「装備するとレベル20冷気のイージスをトリガーする」などの、アイテムが付与するスキルの行(行に書かれたレベルの数値で表示します)
 ・「ソケットされたジェムはレベル20 投射物回帰サポートによってサポートされる」などの、サポートジェムと同じ効果の行(行に書かれたレベルの数値で表示します)
 ・「召喚したスケルトンはアバターオブファイヤーを持つ」「ヘラルドオブサンダーのマナリザーブ効率が20%増加する」などの、キーストーン名・スキル名が入った行(1つの行に名前が2つ以上ある時は、全部を並べて表示します)
-・「ヒット時に敵を灰まみれにする」などの、ゲーム内で説明文が付く言葉(灰まみれ・挑発など)が入った行
+・「ヒット時に敵を灰まみれにする」などの、ゲーム内で説明文が付く言葉(灰まみれ・挑発・透明化・幸運など)が入った行
+・POE2 のトレード画面では、「オフハンドのヒットはルーンファザーの挑戦を付与する」などの、POE2 特有の言葉(ルーンファザーの挑戦・ルーンワード・余震など)が入った行
+・POE2 のトレード画面では、「ソウルモッドをロールできるようになる」などの行(付く可能性があるモッドの一覧を表示します)
+・ジェム・チンキなどのアイテムで、上のような名前・言葉が入った行
 
 
 ■ DB ボタン
@@ -55,15 +58,15 @@ Path of Exile と Path of Exile 2 の、両方のトレード画面で使えま�
    ② 開いた Tampermonkey の画面の「インストール」ボタンを押す
 
 「全部のサイトのデータの読み取りと変更」と表示されても大丈夫です
-これは Tampermonkey が、いろいろなサイト用の機能を動かせる道具だから表示されます。Mouseover Detail Viewer が動くのは Path of Exile のトレードページだけで、他のサイトでは何もしません。インストール画面でも、動くページ(pathofexile.com/trade)と接続先(GitHub)の一覧で確認できます。
+これは Tampermonkey が、いろいろなサイト用の機能を動かせる道具だから表示されます。Mouseover Detail Viewer が動くのは Path of Exile のトレードページだけで、他のサイトでは何もしません。インストール画面でも、動くページ(pathofexile.com/trade)と接続先(GitHub・go-pob-data)の一覧で確認できます。
 
 
 ■ 最初にすること
 
-① トレード画面の右下に表示される「効果データ ★ 押すとデータを取得します」を押す(10秒ほどかかります)
+① トレード画面の右下で点滅する「効果データ ★ 押すとデータを取得します」を押す(10秒ほどかかります)
 ② 調べたい行に、マウスカーソルを重ねる
 
-・ゲームデータが新しくなると、右下に「効果データ ★ 新しいデータがあります」が表示されます。それを押すと更新します(トレード画面を開いた時に、前の確認から24時間以上たっていれば確認します)。
+・ゲームデータが新しくなると、右下で「効果データ ★ 新しいデータがあります」が点滅します。それを押すと更新します(トレード画面を開いた時に、前の確認から24時間以上たっていれば確認します)。
 ・ブラウザの右上の拡張機能ボタン(パズルの形)→「Tampermonkey」→「データを更新」の順に押すと、いつでも更新できます。
 ・日本語画面と英語画面では、別々にデータを取得します。
 
@@ -71,8 +74,9 @@ Path of Exile と Path of Exile 2 の、両方のトレード画面で使えま�
 ■ Mouseover Detail Viewer の更新について
 
 Mouseover Detail Viewer が新しくなると、Tampermonkey が自動で入れ替えます(Tampermonkey の初期設定では、約1日ごとに確認します)。ブラウザを閉じる必要はありません。
-① 開いたままのトレード画面で、F5 キーを押して読み込み直す
-② 右下に「効果データ ★ 新しいデータがあります」が表示された時は、それを押す
+① Tampermonkey の更新画面が開いた時は、一番左の「更新」ボタンを押す
+② 開いたままのトレード画面で、F5 キーを押して読み込み直す
+③ 右下で「効果データ ★ 新しいデータがあります」が点滅した時は、それを押す
 
 
 ■ 困った時
@@ -88,17 +92,16 @@ Mouseover Detail Viewer が新しくなると、Tampermonkey が自動で入れ�
 ・「GitHub の回数上限に達しました」と表示された
   1時間ほど待ってから、右下の「効果データ ★」をもう一度押してください。
 ・「データの中に見つかりませんでした」と表示された
-  公開されているデータに、その効果文がありません(アイテムだけが持つ一部のキーストーンとスキル)。
-・POE2 の日本語画面で表示されない
-  POE2 の日本語データが公開されていないためです。トレード画面の右上の国旗の並びから、イギリスの国旗を押して、英語画面に切り替えてください。
+  右下で「効果データ ★ 新しいデータがあります」が点滅した時に、それを押してください。ゲームに追加されたばかりの名前は、公開データに入るまで表示できません。
 
 
 ■ データについて
 
-Mouseover Detail Viewer にはゲームデータが入っていません。「効果データ ★」を押した時に、利用者のブラウザが次の公開データを取得します。取得するのは GitHub の公開データだけで、利用者の情報をどこかへ送ることはありません。トレード画面では、表示されている文を読むだけで、検索・売買などの操作は一切しません。
+Mouseover Detail Viewer にはゲームデータが入っていません。「効果データ ★」を押した時に、利用者のブラウザが次の公開データを取得します。取得するのは公開データだけで、利用者の情報をどこかへ送ることはありません。トレード画面では、表示されている文を読むだけで、検索・売買などの操作は一切しません。
 
 ・RePoE(パッシブ・スキル・アイテムの文の翻訳): https://github.com/repoe-fork
 ・grindinggear/skilltree-export(公式パッシブスキルツリーのデータ): https://github.com/grindinggear/skilltree-export
+・go-pob-data(POE2 のアイテムとパッシブの文): https://github.com/Vilsol/go-pob-data
 
 Mouseover Detail Viewer は、Grinding Gear Games とは関係ありません。
 
@@ -113,7 +116,7 @@ It saves you the trouble of looking things up on POEDB and similar sites.
 
 This tool needs a separate browser extension, Tampermonkey. Mouseover Detail Viewer is a script that runs on top of that extension.
 
-This can be used on both the Path of Exile and Path of Exile 2 trade sites (due to official data limitations, more is expected to be shown for POE2 after its official release. In particular, the Japanese data currently has very few translations).
+This can be used on both the Path of Exile and Path of Exile 2 trade sites (due to official data limitations, more is expected to be shown for POE2 after its official release).
 
 
 ■ What it shows
@@ -124,7 +127,10 @@ This can be used on both the Path of Exile and Path of Exile 2 trade sites (due 
 ・Skills granted by items, such as "Triggers Level 20 Cold Aegis when Equipped" (values for the level on the line)
 ・Support gem lines such as "Socketed Gems are Supported by Level 20 Returning Projectiles" (values for the level on the line)
 ・Lines that name a keystone or skill, such as "Summoned Skeletons have Avatar of Fire" or "Herald of Thunder has 20% increased Mana Reservation Efficiency" (all names in the line are shown)
-・Lines with a game word that has a reminder in the game, such as "Cover Enemies in Ash"
+・Lines with a game word that has a reminder in the game (Covered in Ash, Taunt, Phasing, Lucky, ...), such as "Cover Enemies in Ash"
+・On the POE2 trade page, lines with words specific to POE2 (Runefather's Challenge, Runic Ward, Aftershocks, ...), such as "Off-hand Hits inflict Runefather's Challenge"
+・On the POE2 trade page, lines such as "Can roll Soul modifiers" (the modifiers that can appear are listed)
+・Lines of items such as gems and tinctures that contain a name or word like those above
 
 
 ■ DB button
@@ -158,15 +164,15 @@ A "DB" button is always shown at the top left of the trade page. Click it to ope
    ② On the Tampermonkey screen that opens, click the "Install" button
 
 "Read and change all your data on all websites" is shown
-This is shown because Tampermonkey can run add-ons for any site. Mouseover Detail Viewer only runs on the Path of Exile trade pages and does nothing on other sites. The install screen also lists where it runs (pathofexile.com/trade) and what it connects to (GitHub).
+This is shown because Tampermonkey can run add-ons for any site. Mouseover Detail Viewer only runs on the Path of Exile trade pages and does nothing on other sites. The install screen also lists where it runs (pathofexile.com/trade) and what it connects to (GitHub and go-pob-data).
 
 
 ■ First use
 
-① Click "Detail data ★ Click to download" shown at the bottom right of the trade page (about 10 seconds)
+① Click "Detail data ★ Click to download" blinking at the bottom right of the trade page (about 10 seconds)
 ② Hover the mouse cursor over the line you want to check
 
-・When the game data is new, "Detail data ★ New data available" is shown at the bottom right. Click it to update (checked when you open the trade page, if 24 hours or more have passed since the last check).
+・When the game data is new, "Detail data ★ New data available" blinks at the bottom right. Click it to update (checked when you open the trade page, if 24 hours or more have passed since the last check).
 ・You can update at any time: click the extensions button (puzzle shape) at the top right of your browser → "Tampermonkey" → "Update data".
 ・The Japanese and English trade pages download their data separately.
 
@@ -174,8 +180,9 @@ This is shown because Tampermonkey can run add-ons for any site. Mouseover Detai
 ■ Updates of Mouseover Detail Viewer
 
 When Mouseover Detail Viewer is updated, Tampermonkey replaces it automatically (with Tampermonkey's default settings, it checks about once a day). You do not need to close the browser.
-① On a trade page that is already open, press F5 to reload it
-② If "Detail data ★ New data available" appears at the bottom right, click it
+① If a Tampermonkey update screen opens, click the "Update" button on the far left
+② On a trade page that is already open, press F5 to reload it
+③ If "Detail data ★ New data available" blinks at the bottom right, click it
 
 
 ■ Troubleshooting
@@ -191,17 +198,16 @@ When Mouseover Detail Viewer is updated, Tampermonkey replaces it automatically 
 ・"GitHub request limit reached" is shown
   Wait about an hour, then click "Detail data ★" at the bottom right again.
 ・"... were not found in the data" is shown
-  The public data has no effect text for it (some keystones and skills that only items have).
-・Nothing is shown on the Japanese POE2 trade page
-  The Japanese POE2 data is not published. Click the UK flag at the top right of the trade page to switch to English.
+  When "Detail data ★ New data available" blinks at the bottom right, click it. Names that were just added to the game cannot be shown until they are in the public data.
 
 
 ■ Data
 
-Mouseover Detail Viewer includes no game data. When you click "Detail data ★", your browser downloads the public data below. It only downloads public data on GitHub, and nothing about you is sent anywhere. On the trade page it only reads the shown text, and never searches, buys or sells.
+Mouseover Detail Viewer includes no game data. When you click "Detail data ★", your browser downloads the public data below. It only downloads public data, and nothing about you is sent anywhere. On the trade page it only reads the shown text, and never searches, buys or sells.
 
 ・RePoE (translations of passive, skill and item texts): https://github.com/repoe-fork
 ・grindinggear/skilltree-export (the official passive skill tree data): https://github.com/grindinggear/skilltree-export
+・go-pob-data (POE2 item and passive texts): https://github.com/Vilsol/go-pob-data
 
 This project is not affiliated with Grinding Gear Games.
 
