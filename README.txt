@@ -8,7 +8,7 @@ POEDB などで調べ直す手間を軽減させます。
 この機能を動作させるために、別途ブラウザ用の拡張機能(Tampermonkey)を使用します。
 Mouseover Detail Viewer はその拡張機能の土台を利用して動作するスクリプトです。
 
-Path of Exile と Path of Exile 2 の、両方のトレード画面で使えます(POE2 は公式データの都合により正式リリース後に表示内容が増える予定です)。
+Path of Exile と Path of Exile 2 の、両方のトレード画面で使えます。
 
 (English follows below.)
 
@@ -116,7 +116,7 @@ It saves you the trouble of looking things up on POEDB and similar sites.
 
 This tool needs a separate browser extension, Tampermonkey. Mouseover Detail Viewer is a script that runs on top of that extension.
 
-This can be used on both the Path of Exile and Path of Exile 2 trade sites (due to official data limitations, more is expected to be shown for POE2 after its official release).
+This can be used on both the Path of Exile and Path of Exile 2 trade sites.
 
 
 ■ What it shows

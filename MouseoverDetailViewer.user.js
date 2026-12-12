@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Mouseover Detail Viewer
 // @namespace    https://github.com/hanzoh-games/MouseoverDetailViewer
-// @version      1.4.0
+// @version      1.4.1
 // @description  Path of Exile trade: hover a line that names a passive, keystone, skill or buff to see its effects, and open POEDB with one click. / Path of Exile のトレード画面で、パッシブ名・キーストーン名・スキル名・バフ名が入った行にマウスカーソルを重ねると、その効果を表示します。POEDB もボタン1つで開けます。
 // @author       hanzoh-games
 // @license      MIT
@@ -160,7 +160,7 @@
     },
     // POE2: the words that the item texts mark and the game explains (its table KeywordPopups). They are all shown but the
     // ones of exclude (the table's ids): ordinary words, and words that every game has. The list is the hand check of every
-    // word of the data of 2026-12; the words that later data adds are shown.
+    // word of the data of 2026-12 (also the words that 1.0 added); the words that later data adds are shown.
     wordScan: {
       exclude: [
         // the values of characters, items and monsters
@@ -169,28 +169,33 @@
         'SkillSpeed', 'CooldownRecovery', 'LightRadius', 'StunThreshold', 'EnemyStunThreshold', 'StunRecovery',
         'FreezeThreshold', 'AilmentThreshold', 'ItemArmour', 'ItemEvasion', 'ItemEnergyShield', 'ESRecharge',
         'ESRechargeRate', 'FasterESRechargeStart', 'LifeRecharge', 'MonsterExtraEvasion1', 'MonsterExtraArmour1',
-        'MonsterRarity', 'ArmourPenalties',
+        'MonsterRarity', 'ArmourPenalties', 'Exploration', 'AddedAttackTime',
         // damage and attacks
         'Hit', 'Attack', 'Spell', 'Critical', 'CriticalDamageBonus', 'RerollCrit', 'Physical', 'Fire', 'Cold',
         'Lightning', 'Chaos', 'ElementalDamage', 'DamageTypes', 'Melee', 'Projectile', 'Penetration',
         'IgnoreResistances', 'Conversion', 'UnarmedDamage', 'UnarmedAttack', 'Unarmed', 'DefaultAttackDamage',
         'BaseSkillAttackTime', 'MeleeSplash', 'Stun', 'Ailments', 'AilmentApplication', 'AilmentSpread', 'Contributes',
         'Burning', 'Overkill', 'KillingBlow', 'DamageAbsorption', 'ResistedBy', 'Knockback', 'ExpectedKnockback',
-        'RetaliateAgainstAll', 'ThornsRetaliation', 'BooleanDamageRoll', 'TakeManaCostAsDamage',
+        'RetaliateAgainstAll', 'ThornsRetaliation', 'BooleanDamageRoll', 'TakeManaCostAsDamage', 'ConquerorsDamageFire',
+        'ConquerorsDamageLightning', 'ConquerorsDamageCold',
         // kinds of items
         'Mace', 'Crossbow', 'Quarterstaff', 'Spear', 'Sword', 'Axe', 'Bow', 'Claw', 'Dagger', 'Flail', 'Sceptre',
         'Staff', 'Wand', 'Talisman', 'Trap', 'Shield', 'Buckler', 'Focus', 'Quiver', 'Flask', 'Jewel', 'BasicJewel',
         'Rune', 'Tablet', 'SupportGem', 'ConnectedGem', 'Equipped', 'Equipment', 'EquipArmour', 'Jewellery',
-        'DualWield', 'WeaponSets', 'BaseType', 'UniqueCulture', 'Quality', 'Rarity', 'ItemRarity',
+        'DualWield', 'WeaponSets', 'BaseType', 'UniqueCulture', 'Quality', 'Rarity', 'ItemRarity', 'ParryingShield',
+        'TowerShield', 'Targe', 'CrestShield', 'Bladed',
         // skills, minions and projectiles
         'Minion', 'Curse', 'Aura', 'Buff', 'Debuff', 'BuffMagnitude', 'BuffEffect', 'SlowMagnitudeModifier', 'Allies',
         'Reviving', 'TemporaryMinion', 'MinionDeath', 'Persistent', 'Trigger', 'Grenade', 'Ammunition', 'Conditional',
         'Repeat', 'Fork', 'Chain', 'Pierce', 'Split', 'Return', 'Slow', 'Shatter', 'Consume', 'NonStackingEffect',
-        'DetonationTime', 'FinalStrike',
+        'DetonationTime', 'FinalStrike', 'BoneSkill', 'Rain', 'Fragment', 'ActiveBlocking', 'Reload',
         // ordinary words
         'Recently', 'Surrounded', 'Immobilised', 'Isolated', 'CloseRange', 'Corpse', 'Sacrifice', 'Recoup', 'LifeLoss',
         'Limit', 'Unaffected', 'Pack', 'MapBoss', 'PowerfulMapBoss', 'ContainsMapBoss', 'AdditionalRareMonster',
-        'MonsterModifiers', 'MonsterCategory', 'Biome', 'SekhemaKeys', 'SmallPassive', 'LimitedRespawn',
+        'MonsterModifiers', 'MonsterCategory', 'Biome', 'SekhemaKeys', 'SmallPassive', 'LimitedRespawn', 'Undead',
+        'Missions', 'EndgameMissions', 'PlayerHideout', 'ConquerorsBeast', 'ConquerorsTroopRecruitment',
+        'ConquerorsRecruitmentOpportunity', 'ConquerorsRecruitmentOutpost', 'ConquerorsAdjacent', 'ConquerorsAligned',
+        'ConquerorsInvigorated', 'ConquerorsInspired', 'ConquerorsSiphoned', 'ConquerorsEndurance',
         // how numbers are added up
         'Efficiency', 'Gain', 'StatGain', 'StatConversion', 'Total', 'TotalPlus', 'MaximumTotal', 'EffectiveChance',
         'LeechSameAmount', 'Empowered', 'BetterCurrencyMinimumLevel',
@@ -398,11 +403,11 @@
       },
       versionUrl: 'https://raw.githubusercontent.com/repoe-fork/poe2/master/version.txt',
       // The texts of the passives and items (use; the first one that has a text wins), then those of other items and of gems
-      // (more). They are the parts of one file for each language (texts); the English page has those of use from RePoE.
+      // (more). They are the parts of one file for each language (texts), on both pages (RePoE's English texts of 1.0 are
+      // empty).
       stats: {
         use: ['passive_skill_stat_descriptions', 'stat_descriptions'],
         more: /^(tablet|sanctum_relic|endgame_map|map|utility_flask_buff|gem|skill|active_skill_gem|meta_gem)_stat_descriptions$|^specific_skill_stat_descriptions\//,
-        en: (name) => REPOE2 + '/stat_translations/' + name + '.json',
       },
       // a MessagePack file compressed with Brotli
       texts: {
@@ -458,7 +463,7 @@
       modLines: '、', // between the lines of one modifier
       modsByItem: '付くモッドは、アイテムの種類によって異なります。',
       noJapanese: '日本語の文がありません(英語の文を表示しています)。',
-      noJapaneseData: '日本語データが見つかりませんでした。',
+      noTexts: '日本語データが見つかりませんでした。',
       notFound: 'このパッシブの効果は、データの中に見つかりませんでした。',
       skillTitle: (n, l) => `${n}(レベル ${l})`,
       // a name that the line does not write itself, with its English name ("残忍なシュライン(Brutal Shrine)")
@@ -498,7 +503,7 @@
       modLines: ', ',
       modsByItem: 'Some of these modifiers only appear on certain item types.',
       noJapanese: '',
-      noJapaneseData: '', // only the Japanese page reads that data
+      noTexts: 'The data of the item texts was not found.',
       notFound: 'The effects of this passive were not found in the data.',
       skillTitle: (n, l) => `${n} (Level ${l})`,
       withEnglish: (n) => n,
@@ -527,7 +532,7 @@
   const KEY_HISTORY = 'history'; // update history: [{ at, game, lang, items: [[kind, name]] }], newest first
   // The Version of the way the data is made; stored with the data, so data made by an older script is rebuilt.
   // Change it only when the game's conversion changes (a new Version that only changes the page does not ask for a rebuild).
-  const DATA_VERSION = { poe1: '1.4.0.2', poe2: '1.4.0.5' }[GAME];
+  const DATA_VERSION = { poe1: '1.4.0.2', poe2: '1.4.1.1' }[GAME];
 
   // ---------------------------------------------------------------------------
   // Download helpers
@@ -671,7 +676,7 @@
     };
     const { use, more } = SOURCES.poe2.stats;
     const lang = LANG === 'ja' ? 'Japanese' : 'English';
-    return Object.fromEntries(Object.keys(parts).filter((name) => more.test(name) || (LANG === 'ja' && use.includes(name)))
+    return Object.fromEntries(Object.keys(parts).filter((name) => more.test(name) || use.includes(name))
       .map((name) => [name, unpack(parts[name])[0].map(([, ids, , variants]) => ({ ids, [lang]: variants.map(variant) }))]));
   }
 
@@ -690,7 +695,8 @@
     const S = SOURCES[game];
     const version = async (url) => (await httpGet(url)).trim();
     if (game === 'poe2') {
-      return { repoe: await version(S.versionUrl), tables: await optional(version(S.tablesVersionUrl), ''), texts: await latestTexts() };
+      const repoe = await version(S.versionUrl);
+      return { repoe, tables: await optional(version(S.tablesVersionUrl), ''), texts: await latestTexts(repoe) };
     }
     const commits = await getJson(S.repoeCommitApi);
     const tags = await getJson(S.gggTagsApi);
@@ -699,17 +705,20 @@
     return { repoe: commits[0] && commits[0].sha, ggg: names[names.length - 1], tables: await optional(version(S.tablesVersionUrl), '') };
   }
 
-  // the address of the newest item texts of POE2 (a folder for each game Version; a new one can be empty at first)
-  async function latestTexts() {
+  // The address of the item texts of POE2: those of the game's Version (the folder "1.0" for 1.0.0.2.4, so that the texts
+  // and the other data are of the same Version), also before go-pob-data's list (meta.json) names it; else the newest
+  // listed ones (a folder for each game Version; a new one can be empty at first)
+  async function latestTexts(gameVersion) {
     const X = SOURCES.poe2.texts;
     const { versions } = await optional(getJson(X.versions), { versions: [] });
-    for (const v of versions.filter((x) => parseInt(x, 10) < 3).sort(compareVersion).reverse()) {
+    const own = String(gameVersion || '').split('.').slice(0, 2).join('.');
+    const listed = versions.filter((x) => parseInt(x, 10) < 3).sort(compareVersion).reverse();
+    for (const v of [...new Set([own, ...listed])].filter(Boolean)) {
       const manifest = await optional(getJson(X.manifest(v)), {});
       const files = Object.values(manifest.translationBundles || {}).find((x) => x && x[X.lang[LANG]]);
       if (files) return X.file(v, files[X.lang[LANG]]);
     }
-    if (LANG === 'ja') throw new Error(T.noJapaneseData);
-    return '';
+    throw new Error(T.noTexts);
   }
 
   const sameVersions = (a, b) => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
@@ -2349,7 +2358,6 @@
       got.stats = {};
       if (versions.texts) jobs.push(async () => { Object.assign(got.stats, readTexts(await httpGet(versions.texts, 'arraybuffer'))); });
       if (LANG === 'ja') add('passives', () => getTable(S.jaTables.passives));
-      else for (const name of S.stats.use) jobs.push(async () => { got.stats[name] = await getJson(S.stats.en(name)); });
       return jobs;
     }
     addJson({ ggg: S.gggDataUrl(versions.ggg), enBuffs: S.buffs.en, jaBuffs: S.buffs.ja });
