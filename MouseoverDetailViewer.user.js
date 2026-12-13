@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         Mouseover Detail Viewer
 // @namespace    https://github.com/hanzoh-games/MouseoverDetailViewer
-// @version      1.4.2
+// @version      1.5.0
 // @description  Path of Exile trade: hover a line that names a passive, keystone, skill or buff to see its effects, and open POEDB with one click. / Path of Exile のトレード画面で、パッシブ名・キーストーン名・スキル名・バフ名が入った行にマウスカーソルを重ねると、その効果を表示します。POEDB もボタン1つで開けます。
 // @author       hanzoh-games
 // @license      MIT
 // @match        https://*.pathofexile.com/trade*
+// @match        https://pathofexile2.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -60,6 +61,9 @@
     // most), how long a hover waits for the data before it shows the skill's description alone (ms), and how long no request
     // is sent after the site refused one for too many requests (if it does not say) and after another failure (s)
     itemData: { batch: 10, waitMs: 1500, retrySec: 60, failSec: 10 },
+    // pathofexile2.com: how often the page's address is looked at (ms). The site changes the address without loading the
+    // page again (see watchPage).
+    watchPageMs: 300,
     doneMessageMs: 4000, // how long "Updated" stays on the button
     buttonBlinkMs: 1000, // the button blinks while it waits to be pressed: half of this time in its blink colors
     parallelDownloads: 6, // files downloaded at the same time
@@ -530,15 +534,57 @@
   // Page detection
   // ---------------------------------------------------------------------------
   const TEST = window.__MPV_TEST__ || null; // only set by the local test page
-  const GAME = (TEST && TEST.game) || (location.pathname.startsWith('/trade2') ? 'poe2' : 'poe1');
-  const LANG = (TEST && TEST.lang) || (location.hostname.startsWith('jp.') ? 'ja' : 'en');
-  // the trade site in other languages (de., fr., ...): only the POEDB button works there, because the
-  // detail data is made for Japanese and English
-  const OTHER_LANG = !TEST && !/^(www|jp)\./.test(location.hostname);
-  const T = TEXT[LANG];
+  // The trade site of POE2 is at www.pathofexile.com/trade2 (jp.pathofexile.com/trade2, ...) and also at
+  // pathofexile2.com/trade (pathofexile2.com/jp/trade, ...; both were open on 2026-12-13). On pathofexile2.com, the language
+  // is the first folder of the address (none: English), and the site changes the address without loading the page again,
+  // to its other pages and to another language (see watchPage).
+  const NEW_SITE = TEST ? !!TEST.newSite : location.hostname === 'pathofexile2.com';
+  const GAME = NEW_SITE ? 'poe2' : (TEST && TEST.game) || (location.pathname.startsWith('/trade2') ? 'poe2' : 'poe1');
+  const API = NEW_SITE || GAME === 'poe1' ? '/api/trade' : '/api/trade2'; // the address of the trade site's data
   const KEY_DATA = 'data_' + GAME; // converted table
-  const KEY_CHECK = 'check_' + GAME + '_' + LANG; // { at: time of last check, latest: versions found }
   const KEY_HISTORY = 'history'; // update history: [{ at, game, lang, items: [[kind, name]] }], newest first
+  // The page's language. The trade site in other languages (de., fr., ...; pathofexile2.com/de/trade, ...): only the POEDB
+  // button works there (LANG is 'en'), because the detail data is made for Japanese and English.
+  let LANG = 'en';
+  let OTHER_LANG = false;
+  let T = TEXT.en;
+  let KEY_CHECK = ''; // { at: time of last check, latest: versions found }, for each game and language
+  let onTrade = !NEW_SITE; // a trade page is shown (pathofexile2.com: see watchPage)
+
+  function setLanguage(lang) { // 'ja', 'en', or null (another language)
+    LANG = lang || 'en';
+    OTHER_LANG = !lang;
+    T = TEXT[LANG];
+    KEY_CHECK = 'check_' + GAME + '_' + LANG;
+  }
+
+  // pathofexile2.com: the trade page of the address, or null (the site's other pages). prefix: the folder of the language
+  // ("jp", "de"; "" for English)
+  function newSitePage() {
+    const m = /^\/(?:([a-z]{2})\/)?trade(?:\/|$)/.exec(location.pathname);
+    if (!m) return null;
+    return { prefix: m[1] || '', lang: !m[1] ? 'en' : m[1] === 'jp' ? 'ja' : null };
+  }
+
+  function startLanguage() {
+    if (NEW_SITE) {
+      const page = newSitePage();
+      return page ? page.lang : null;
+    }
+    if (TEST) return TEST.lang;
+    return location.hostname.startsWith('jp.') ? 'ja' : /^www\./.test(location.hostname) ? 'en' : null;
+  }
+  setLanguage(startLanguage());
+
+  // The options of a request for the trade site's data. pathofexile2.com answers in the language that the request asks for
+  // (its pages ask for the language of their address: "ja-JP", "en-US"; a request that does not ask gets the browser's
+  // language), and the browser may keep an answer for some minutes whatever the language: so the request asks for the
+  // page's language, and not from the browser's cache.
+  function siteRequest() {
+    if (!NEW_SITE) return { credentials: 'same-origin' };
+    const lang = OTHER_LANG ? document.documentElement.lang || 'en-US' : LANG === 'ja' ? 'ja-JP' : 'en-US';
+    return { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept-Language': lang } };
+  }
   // The Version of the way the data is made; stored with the data, so data made by an older script is rebuilt.
   // Change it only when the game's conversion changes (a new Version that only changes the page does not ask for a rebuild).
   const DATA_VERSION = { poe1: '1.4.0.2', poe2: '1.4.2.1' }[GAME];
@@ -722,10 +768,11 @@
     const { versions } = await optional(getJson(X.versions), { versions: [] });
     const own = String(gameVersion || '').split('.').slice(0, 2).join('.');
     const listed = versions.filter((x) => parseInt(x, 10) < 3).sort(compareVersion).reverse();
+    const lang = X.lang[LANG];
     for (const v of [...new Set([own, ...listed])].filter(Boolean)) {
       const manifest = await optional(getJson(X.manifest(v)), {});
-      const files = Object.values(manifest.translationBundles || {}).find((x) => x && x[X.lang[LANG]]);
-      if (files) return X.file(v, files[X.lang[LANG]]);
+      const files = Object.values(manifest.translationBundles || {}).find((x) => x && x[lang]);
+      if (files) return X.file(v, files[lang]);
     }
     throw new Error(T.noTexts);
   }
@@ -2074,6 +2121,7 @@
   // suffixes. The tiers of a modifier are one line.
   function taggedMods(f, tag, lang, line) {
     const index = buildIndex([...SOURCES.poe2.stats.use].reverse().map((name) => f.stats[name] || []));
+    const between = T.modLines;
     return ['prefix', 'suffix'].map((type) => {
       const groups = new Map(); // the line without its numbers -> the lines with the lowest and highest numbers of each tier
       let byItem = false;
@@ -2081,7 +2129,7 @@
         if (t !== type || !weights.some((w) => w.tag === tag && w.weight)) continue;
         if (weights.some((w) => w.tag !== 'default' && !w.weight)) byItem = true; // not on items of that type
         const [low, high] = ['min', 'max'].map((k) => translateStats(Object.fromEntries(stats.map((x) => [x.id, x[k]])), index, lang, f.handlers)
-          .lines.join(T.modLines));
+          .lines.join(between));
         groups.set(skeleton(high), [...(groups.get(skeleton(high)) || []), low, high]);
       }
       return { n: T.modsTitle(line, type), d: [], l: [...groups.values()].map(withRanges), r: byItem ? [T.modsByItem] : [] };
@@ -2151,13 +2199,14 @@
       }
     };
     const { use } = SOURCES.poe2.stats;
+    const shownName = LANG === 'ja' ? 'DisplayText (Japanese)' : 'DisplayText';
     [use, Object.keys(f.stats).filter((n) => !use.includes(n))].forEach((names, m) => {
       for (const [e, own] of names.flatMap((n) => (f.stats[n] || []).map((x) => [x, n.split('/')[1]]))) {
         for (const v of e[lang] || []) {
           let texts = [v.string];
           v.index_handlers.forEach((handlers, i) => {
             const list = f.names[handlers.find((h) => f.names[h])];
-            if (list) texts = list.map((r) => v.string.split(`{${i}}`).join(r[LANG === 'ja' ? 'DisplayText (Japanese)' : 'DisplayText']));
+            if (list) texts = list.map((r) => v.string.split(`{${i}}`).join(r[shownName]));
           });
           for (const s of texts) for (const x of unique([s.replace(/\n/g, ' '), ...s.split('\n')])) add(x, m, e.ids, own);
         }
@@ -2626,6 +2675,7 @@
       return (id && skillEntry(id, Number(sm[1]))) || noSkill();
     }
     const knownSkills = (skill) => [].concat(skill).filter((id) => skillTable[id]);
+    const ownChance = T.triggerChance;
     // a fixed line that only looks like a passive's line ("1 Added Passive Skill is a Jewel Socket") skips the forms
     for (const { rx, loose, skill, lv } of notNames.has(normalize(text)) ? [] : matchers) {
       const m = rx.exec(text);
@@ -2636,7 +2686,7 @@
         const found = ids.map((id) => skillEntry(id, Number(lv || m[1])));
         for (const e of found) {
           if (!/level|レベル/i.test(text)) e.n = e.b; // the line does not write the level
-          e.l = e.l.filter((x) => !T.triggerChance.test(x));
+          e.l = e.l.filter((x) => !ownChance.test(x));
         }
         return findNamesInLine(normalize(text), number, ids, found);
       }
@@ -2676,8 +2726,10 @@
   // times), its description and the numbers of its level, then the parts of the skill ("コア", "爆発"), each with its numbers.
   // The page's own data cannot be read, so the data is asked from the site (the address that the page gets its items from),
   // for up to CONFIG.itemData.batch items of the page at a time, when a row of such a skill is first hovered.
-  const itemData = new Map(); // the trade site's item id -> its data (null: the site does not have it any more)
-  const itemWaits = new Map(); // item id -> the request that gets its data
+  // the page's language and the trade site's item id ("ja:…"; pathofexile2.com changes the language without loading the
+  // page again) -> the item's data (null: the site does not have it any more)
+  const itemData = new Map();
+  const itemWaits = new Map(); // the same key -> the request that gets its data
   let itemNextAt = 0; // no request before this time (after the site refused one, or one failed)
 
   // the id of the trade site's item that a row is in
@@ -2689,26 +2741,29 @@
   // asks the site for the data of this item and of the page's other items with a granted skill that it does not have yet
   function loadItems(first) {
     const D = CONFIG.itemData;
+    const lang = LANG;
+    const key = (id) => lang + ':' + id;
     const ids = unique([first, ...[...document.querySelectorAll('[data-id]')].filter((r) => r.querySelector(SKILL_ROW))
-      .map((r) => r.getAttribute('data-id'))]).filter((id) => id && !itemData.has(id) && !itemWaits.has(id)).slice(0, D.batch);
+      .map((r) => r.getAttribute('data-id'))]).filter((id) => id && !itemData.has(key(id)) && !itemWaits.has(key(id))).slice(0, D.batch);
     if (!ids.length || Date.now() < itemNextAt) return Promise.resolve();
+    const ask = siteRequest();
     const job = (async () => {
       try {
-        const r = await fetch('/api/trade2/fetch/' + ids.join(',') + '?realm=poe2', { credentials: 'same-origin' });
+        const r = await fetch(API + '/fetch/' + ids.join(',') + '?realm=poe2', ask);
         if (!r.ok) {
           itemNextAt = Date.now() + (r.status === 429 ? Number(r.headers.get('Retry-After')) || D.retrySec : D.failSec) * 1000;
           return;
         }
         const j = await r.json();
-        for (const x of j.result || []) if (x && x.id) itemData.set(x.id, x.item || null);
-        for (const id of ids) if (!itemData.has(id)) itemData.set(id, null); // sold or taken down
+        for (const x of j.result || []) if (x && x.id) itemData.set(key(x.id), x.item || null);
+        for (const id of ids) if (!itemData.has(key(id))) itemData.set(key(id), null); // sold or taken down
       } catch (e) {
         itemNextAt = Date.now() + D.failSec * 1000;
       } finally {
-        for (const id of ids) itemWaits.delete(id);
+        for (const id of ids) itemWaits.delete(key(id));
       }
     })();
-    for (const id of ids) itemWaits.set(id, job);
+    for (const id of ids) itemWaits.set(key(id), job);
     return job;
   }
 
@@ -2717,11 +2772,12 @@
   async function itemSkill(row) {
     const id = itemId(row);
     if (!id) return null;
-    if (!itemData.has(id)) {
-      const wait = itemWaits.get(id) || loadItems(id);
+    const key = LANG + ':' + id;
+    if (!itemData.has(key)) {
+      const wait = itemWaits.get(key) || loadItems(id);
       await Promise.race([wait, new Promise((r) => setTimeout(r, (TEST && TEST.itemWaitMs) || CONFIG.itemData.waitMs))]);
     }
-    const item = itemData.get(id);
+    const item = itemData.get(key);
     return item ? skillOfItem(item, row) : null;
   }
 
@@ -2857,6 +2913,8 @@
     .mpv-panel-bar { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
     .mpv-panel-bar button { cursor: pointer; padding: 2px 10px; font-size: ${CONFIG.fontSize}px;
       color: ${C.buttonText}; background: ${C.buttonBackground}; border: 1px solid ${C.border}; border-radius: 4px; }
+    /* pathofexile2.com: nothing is shown on the site's pages that are not the trade site (see watchPage) */
+    .mpv-away .mpv-popup, .mpv-away .mpv-button, .mpv-away .mpv-panel, .mpv-away .mpv-db { display: none !important; }
   `;
   document.head.appendChild(style);
 
@@ -3157,7 +3215,7 @@
 
   let hoverToken = 0; // the newest hover: an older one that still waits for an item's data shows nothing
   document.addEventListener('mouseover', (ev) => {
-    if (OTHER_LANG) return;
+    if (OTHER_LANG || !onTrade) return;
     const row = ev.target instanceof Element ? ev.target.closest(ROW_SELECTOR) : null;
     if (row === currentRow) return;
     clearTimeout(timer);
@@ -3194,10 +3252,15 @@
   let categories = null; // [{ id, text }] of the trade site's "Item Category", in the page's language
   let categoryTitle = ''; // the filter's title ("アイテムカテゴリー", "Item Category")
 
+  let categoryLoads = 0; // the newest loadCategories (pathofexile2.com: the page's language can change meanwhile)
   async function loadCategories() {
+    const n = ++categoryLoads;
+    categories = null;
+    categoryTitle = '';
     try {
-      const r = await fetch(GAME === 'poe2' ? '/api/trade2/data/filters' : '/api/trade/data/filters', { credentials: 'same-origin' });
+      const r = await fetch(API + '/data/filters', siteRequest());
       const j = await r.json();
+      if (n !== categoryLoads) return;
       const type = j.result.find((x) => x.id === 'type_filters');
       const cat = type && type.filters.find((x) => x.id === 'category');
       if (!cat) return;
@@ -3231,8 +3294,9 @@
       if (id) return id;
     }
     // 2. the item class shown on the first result ("弓", "Bow"); it is the first line of the item that has no value
+    // (pathofexile2.com writes the game's words in one more span, span.keyword: "ワンド" too)
     const first = document.querySelector('.resultset .item-popup__content > .item-popup__property');
-    if (first && first.querySelectorAll('span').length <= 2) { // "Physical Damage: 32-96" has more spans
+    if (first && first.querySelectorAll('span:not(.keyword)').length <= 2) { // "Physical Damage: 32-96" has more spans
       const id = categoryIdOf(first.textContent);
       if (id) return id;
     }
@@ -3244,6 +3308,16 @@
     const id = searchedCategory();
     const page = id && CONFIG.poedbPages[GAME][id];
     return page ? base + page : base;
+  }
+
+  let dbButton = null; // { box, link } (see makeDbButton)
+  // the POEDB button's texts, in the page's language
+  function dbTexts() {
+    if (!dbButton) return;
+    dbButton.box.title = T.dbMove;
+    dbButton.link.title = T.dbOpen;
+    dbButton.link.setAttribute('aria-label', T.dbOpen);
+    dbButton.link.href = poedbUrl();
   }
 
   function makeDbButton() {
@@ -3262,11 +3336,9 @@
 
     const box = document.createElement('div');
     box.className = 'mpv-db';
-    box.title = T.dbMove;
     const link = document.createElement('a');
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.title = T.dbOpen;
     link.href = poedbUrl();
     // a cylinder (the shape of a database) with "DB" on it
     link.innerHTML = `<svg viewBox="0 0 88 75" aria-hidden="true">
@@ -3276,7 +3348,6 @@
       <ellipse cx="44" cy="16" rx="23" ry="7" fill="${B.iconTop}" stroke="${B.icon}" stroke-width="2"/>
       <text x="44" y="47" fill="${B.text}" font-size="17" font-weight="bold" font-family="sans-serif" text-anchor="middle">DB</text>
     </svg>`;
-    link.setAttribute('aria-label', T.dbOpen);
     // the address is decided when the link is about to be used, so it follows the current search
     const refresh = () => { link.href = poedbUrl(); };
     link.addEventListener('pointerenter', refresh);
@@ -3284,6 +3355,8 @@
     link.addEventListener('focus', refresh);
     box.appendChild(link);
     document.body.appendChild(box);
+    dbButton = { box, link };
+    dbTexts();
 
     const place = (left, top) => {
       const vw = document.documentElement.clientWidth;
@@ -3319,20 +3392,73 @@
   // ---------------------------------------------------------------------------
   // Start
   // ---------------------------------------------------------------------------
-  makeDbButton();
-  loadCategories();
-  if (OTHER_LANG) return;
-  GM_registerMenuCommand(T.menuUpdate, updateData);
-  GM_registerMenuCommand(T.menuHistory, showHistory);
-  loadTable();
-  dailyCheck();
-  document.addEventListener('visibilitychange', useOtherTabsData);
-  window.addEventListener('focus', useOtherTabsData);
+  let started = false;
+  let shownPrefix = ''; // pathofexile2.com: the language folder of the address that the script works for (see watchPage)
+
+  // the Tampermonkey menu, in the page's language (another language renames the entries: the same ids)
+  function addMenu() {
+    GM_registerMenuCommand(T.menuUpdate, () => { if (!OTHER_LANG) updateData(); }, { id: 'mpv-update' });
+    GM_registerMenuCommand(T.menuHistory, showHistory, { id: 'mpv-history' });
+  }
+
+  // what works in Japanese and English only
+  function useLanguage() {
+    addMenu();
+    loadTable();
+    dailyCheck();
+  }
+
+  function start() {
+    started = true;
+    makeDbButton();
+    loadCategories();
+    document.addEventListener('visibilitychange', useOtherTabsData);
+    window.addEventListener('focus', useOtherTabsData);
+    if (!OTHER_LANG) useLanguage();
+  }
+
+  // pathofexile2.com changes the address without loading the page again. The script works on its trade pages only (on its
+  // other pages, nothing is shown), in the language of the address: another language gets that language's popups, data
+  // and menu (while the data is being updated, after the update).
+  function watchPage() {
+    const page = newSitePage();
+    onTrade = !!page;
+    document.documentElement.classList.toggle('mpv-away', !onTrade);
+    if (!page) {
+      if (currentRow) hidePopup();
+    } else if (!started) {
+      shownPrefix = page.prefix;
+      setLanguage(page.lang);
+      start();
+    } else if (page.prefix !== shownPrefix && !updating) {
+      shownPrefix = page.prefix;
+      changeLanguage(page.lang);
+    }
+  }
+
+  function changeLanguage(lang) {
+    clearTimeout(timer);
+    hoverToken++; // a hover that still waits for an item's data shows nothing
+    hidePopup();
+    hideButton();
+    setLanguage(lang);
+    dbTexts();
+    loadCategories();
+    if (!OTHER_LANG) useLanguage();
+  }
+
+  if (NEW_SITE) {
+    watchPage();
+    setInterval(watchPage, CONFIG.watchPageMs);
+  } else {
+    start();
+  }
 
   // for testing from the console of a test page
   if (TEST) {
     TEST.api = { updateData, dailyCheck, loadTable, lookup, convertPoe1, convertPoe2, translateStats, buildIndex, GAME, LANG,
-      showHistory, saveHistory, partTitle, fillPopup, placePopup, itemSkill };
+      showHistory, saveHistory, partTitle, fillPopup, placePopup, itemSkill, watchPage,
+      state: () => ({ LANG, OTHER_LANG, onTrade, started, shownPrefix, KEY_CHECK, updating }) };
   }
 
   // ---------------------------------------------------------------------------
