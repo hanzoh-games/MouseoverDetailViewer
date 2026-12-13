@@ -8,7 +8,10 @@ POEDB などで調べ直す手間を軽減させます。
 この機能を動作させるために、別途ブラウザ用の拡張機能(Tampermonkey)を使用します。
 Mouseover Detail Viewer はその拡張機能の土台を利用して動作するスクリプトです。
 
-Path of Exile と Path of Exile 2 の、両方のトレード画面で使えます。
+Path of Exile と Path of Exile 2 の、両方のトレードサイトで利用できます。
+Path of Exile 2 には2つのトレードサイトがあり、どちらでも利用できます。
+・https://jp.pathofexile.com/trade2
+・https://pathofexile2.com/jp/trade
 
 (English follows below.)
 
@@ -59,7 +62,7 @@ Path of Exile と Path of Exile 2 の、両方のトレード画面で使えま�
    ② 開いた Tampermonkey の画面の「インストール」ボタンを押す
 
 「全部のサイトのデータの読み取りと変更」と表示されても大丈夫です
-これは Tampermonkey が、いろいろなサイト用の機能を動かせる道具だから表示されます。Mouseover Detail Viewer が動くのは Path of Exile のトレードページだけで、他のサイトでは何もしません。インストール画面でも、動くページ(pathofexile.com/trade)と接続先(GitHub・go-pob-data)の一覧で確認できます。
+これは、Tampermonkey があらゆるサイトで機能を実行できるためです。Mouseover Detail Viewer は Path of Exile のトレードページでのみ動作し、他のサイトでは何もしません。インストール画面にも、動作する場所(pathofexile.com/trade 及び pathofexile2.com)と、接続先(GitHub 及び go-pob-data)が記載されています。pathofexile2.com 全体が記載されていますが、実際に動作するのはそのトレードページのみです。
 
 
 ■ 最初にすること
@@ -118,6 +121,9 @@ It saves you the trouble of looking things up on POEDB and similar sites.
 This tool needs a separate browser extension, Tampermonkey. Mouseover Detail Viewer is a script that runs on top of that extension.
 
 This can be used on both the Path of Exile and Path of Exile 2 trade sites.
+Path of Exile 2 has two trade sites, and it can be used on both of them.
+・https://www.pathofexile.com/trade2
+・https://pathofexile2.com/trade
 
 
 ■ What it shows
@@ -166,7 +172,7 @@ A "DB" button is always shown at the top left of the trade page. Click it to ope
    ② On the Tampermonkey screen that opens, click the "Install" button
 
 "Read and change all your data on all websites" is shown
-This is shown because Tampermonkey can run add-ons for any site. Mouseover Detail Viewer only runs on the Path of Exile trade pages and does nothing on other sites. The install screen also lists where it runs (pathofexile.com/trade) and what it connects to (GitHub and go-pob-data).
+This is shown because Tampermonkey can run add-ons for any site. Mouseover Detail Viewer only runs on the Path of Exile trade pages and does nothing on other sites. The install screen also lists where it runs (pathofexile.com/trade and pathofexile2.com) and what it connects to (GitHub and go-pob-data). All of pathofexile2.com is listed, but it works only on its trade pages.
 
 
 ■ First use
