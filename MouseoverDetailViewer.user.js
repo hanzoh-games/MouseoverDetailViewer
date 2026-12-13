@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Mouseover Detail Viewer
 // @namespace    https://github.com/hanzoh-games/MouseoverDetailViewer
-// @version      1.4.1
+// @version      1.4.2
 // @description  Path of Exile trade: hover a line that names a passive, keystone, skill or buff to see its effects, and open POEDB with one click. / Path of Exile のトレード画面で、パッシブ名・キーストーン名・スキル名・バフ名が入った行にマウスカーソルを重ねると、その効果を表示します。POEDB もボタン1つで開けます。
 // @author       hanzoh-games
 // @license      MIT
@@ -36,11 +36,13 @@
   const CONFIG = {
     checkIntervalHours: 24, // how often to check for new data (GitHub allows 60 API calls per hour without login)
     popupMaxWidth: 460, // px
-    // The popup is shown left of the item's lines (over the item's picture), so that it covers no line, with its top
-    // just below the hovered line (or its bottom just above it). Where that is too narrow, a tall popup may cover other
-    // items' lines, then the left end of a longer line of the hovered item; never the hovered line. Where it does not
-    // fit left of the hovered line (less than popupSideMinWidth px, or taller than the screen even in two columns), it
-    // is shown just below or above the hovered line instead.
+    // The popup is shown left of the item's lines (over the item's picture), so that it covers no line (nor the item's
+    // name and properties), with its bottom just above the hovered line (popupAbove; where there is no room above the
+    // line, its top just below it). Where that is too narrow, a tall popup may cover other items' lines, then the left end
+    // of a longer line of the hovered item; never the hovered line. Where it does not fit left of the hovered line (less
+    // than popupSideMinWidth px, or taller than the screen even in two columns), it is shown just above or below the
+    // hovered line instead.
+    popupAbove: true, // first just above the hovered line (false: first just below it)
     popupSideGap: 8, // px between the popup and the lines on its right
     popupSideMinWidth: 260, // px
     itemLineGap: 40, // px: lines further apart than this are of different items (see itemRows)
@@ -54,6 +56,10 @@
     popupGap: 4, // px between the hovered line and the popup
     screenMargin: 8, // px kept free at the screen edges
     hoverDelayMs: 80, // wait before showing, so moving the mouse across lines does not flicker
+    // POE2: the trade site's data of the items, for the skills that they grant (see itemSkill): items per request (the site's
+    // most), how long a hover waits for the data before it shows the skill's description alone (ms), and how long no request
+    // is sent after the site refused one for too many requests (if it does not say) and after another failure (s)
+    itemData: { batch: 10, waitMs: 1500, retrySec: 60, failSec: 10 },
     doneMessageMs: 4000, // how long "Updated" stays on the button
     buttonBlinkMs: 1000, // the button blinks while it waits to be pressed: half of this time in its blink colors
     parallelDownloads: 6, // files downloaded at the same time
@@ -477,6 +483,8 @@
       supportLine: /^(?:.+?は\s*)?レベル\s*(\d+)\s*(.+?)\s*(?:によって|により|に)\s*サポートされる$/,
       // the chance that a triggered skill has in its own lines; the item's line has the real one
       triggerChance: /%の確率でこの(?:スペル|スキル|アタック)をトリガーする$/,
+      // the row of a skill that an item grants (POE2): (the skill's name)
+      grantLine: /^(?:スキルを付与\s*[:：]?\s*)?(?:レベル\s*\d+\s*)?(.+?)$/,
     },
     en: {
       button: 'Detail data ★',
@@ -514,6 +522,7 @@
       // on a gem only "Supported by Level 1 …")
       supportLine: /^(?:.+? (?:are|is) )?Supported by Level (\d+) (.+?)$/i,
       triggerChance: /^[\d.]+% chance to Trigger this (?:Spell|Skill|Attack) /,
+      grantLine: /^(?:Grants Skill\s*:?\s*)?(?:Level\s*\d+\s*)?(.+?)$/i,
     },
   };
 
@@ -532,7 +541,7 @@
   const KEY_HISTORY = 'history'; // update history: [{ at, game, lang, items: [[kind, name]] }], newest first
   // The Version of the way the data is made; stored with the data, so data made by an older script is rebuilt.
   // Change it only when the game's conversion changes (a new Version that only changes the page does not ask for a rebuild).
-  const DATA_VERSION = { poe1: '1.4.0.2', poe2: '1.4.1.1' }[GAME];
+  const DATA_VERSION = { poe1: '1.4.0.2', poe2: '1.4.2.1' }[GAME];
 
   // ---------------------------------------------------------------------------
   // Download helpers
@@ -2184,6 +2193,10 @@
     // a keystone's line can be its name alone, with or without a mark
     const keystoneIds = new Map([...words].map(([id, { term }]) => [keystones.get(term.toLowerCase()), id]));
     for (const n of keystones.values()) if (keystoneIds.has(n) && !(forms.has(n) && forms.get(n).ids.size)) forms.set(n, { ids: new Set([keystoneIds.get(n)]), m: 0 });
+    // the skills that items grant, each in a row of its own ("スキルを付与 レベル4 ボーンブラスト", see grantedSkill): every
+    // skill that the game explains
+    const skillWords = explainedWords(asTerms(f.skills, 'skill:', 'DisplayedName', 'Description'));
+    for (const [id, word] of skillWords) if (!words.has(id)) words.set(id, word);
     for (const word of words.values()) englishName(word, /^[\p{Script=Han}\p{Script=Katakana}ー・のA-Za-z ]+$/u);
 
     // with the words that a short explanation is made of (see CONFIG.wordScan)
@@ -2205,8 +2218,13 @@
       }
       return Object.assign({ t }, k.length && { k }, b.length && { b }, exact && { m: 1 });
     });
+    // skill id -> the keys in buffs of its explanation and of the short words in it
+    const grants = {};
+    for (const id of skillWords.keys()) {
+      grants[id.slice('skill:'.length)] = withMore([id]).map((x) => { buffs['word:' + x] = words.get(x).e; return 'word:' + x; });
+    }
     for (const id of Object.keys(W.heads)) if (words.has(id)) buffs['word:' + id] = words.get(id).e;
-    return { lines: sortForms(lines), buffs };
+    return { lines: sortForms(lines), buffs, grants };
   }
 
   // the page's language only: the Japanese texts are in other files than the English ones
@@ -2241,6 +2259,7 @@
       numbers: { [LANG]: sharedNames(numbered) },
       pairs: { [LANG]: marked.lines },
       buffs: { [LANG]: marked.buffs },
+      grants: { [LANG]: marked.grants },
       frames: { [LANG]: gameTexts(f, CONFIG.lineFrames, LANG) },
       counts: { [LANG]: Object.keys(names).length },
     };
@@ -2497,6 +2516,9 @@
   // Japanese text names differently from the data
   let pairMatchers = [];
   let buffTable = {}; // buff key -> entry
+  // POE2: skill id -> the keys of its explanation in buffTable (the skills that items grant); null: data made before 1.4.2
+  let grantTable = null;
+  let grantNames = new Map(); // POE2: the shown name of a skill in grantTable -> its id
   let notNames = new Set(); // fixed lines that only look like a passive's line
   const cache = new Map(); // the row's data-field and the line text -> entry | null
   const SOURCE = new WeakMap(); // popup entry -> [kind, name] of the skill or buff that it shows (see shownBefore)
@@ -2505,7 +2527,7 @@
     cache.clear();
     if (typeof hidePopup === 'function' && popup) hidePopup(); // the shown text may be from before the update
     const data = GM_getValue(KEY_DATA, null);
-    findNames = () => []; nameKinds = {}; pairMatchers = []; buffTable = {}; notNames = new Set();
+    findNames = () => []; nameKinds = {}; pairMatchers = []; buffTable = {}; notNames = new Set(); grantTable = null; grantNames = new Map();
     table = (data && data.names[LANG]) || null;
     if (table && !Object.keys(table).length) table = null; // the Japanese page of POE2 had no data before 1.4.0
     numberTable = (data && data.numbers && data.numbers[LANG]) || {};
@@ -2530,6 +2552,11 @@
     pairMatchers = ((data.pairs && data.pairs[LANG]) || []).map(({ t, b, s, k, m, n }) => ({ rx: m ? formRx(t, NUMBER_HOLE) : formRx(t), b, s, k, n }));
     buffTable = (data.buffs && data.buffs[LANG]) || {};
     for (const b of Object.values(buffTable)) if (b && typeof b === 'object') SOURCE.set(b, ['buff', b.n]);
+    grantTable = (data.grants && data.grants[LANG]) || null;
+    for (const [id, keys] of Object.entries(grantTable || {})) {
+      const e = buffTable[keys[0]];
+      if (e && !grantNames.has(normalize(e.n))) grantNames.set(normalize(e.n), id);
+    }
     notNames = new Set((data.notNames && data.notNames[LANG]) || []);
     heads = Object.entries(GAME === 'poe2' ? CONFIG.wordScan.heads : {}).map(([id, t]) => ({ rx: new RegExp(`^${t}\\s*`), key: 'word:' + id }))
       .filter(({ key }) => buffTable[key]);
@@ -2580,6 +2607,8 @@
   }
 
   function findEntry(text, field) {
+    const granted = GAME === 'poe2' && /^stat\.skill\.(.*)$/.exec(field);
+    if (granted) return grantedSkill(granted[1], text);
     const number = (/stat_(\d+)/.exec(field) || [])[1];
     if (lineTable[text]) return lineTable[text];
     const held = frames.map((rx) => rx.exec(text)).find(Boolean);
@@ -2628,6 +2657,115 @@
     // a rune's line with other items before it ("Wand or Staff: 8% of Damage taken Recouped as Life")
     const rest = !found && GAME === 'poe2' && /^[^:：]+[:：]\s*(.+)$/.exec(text);
     return rest ? lookup(rest[1], field) : found;
+  }
+
+  // POE2: the skill that an item grants (see SKILL_ROW: "スキルを付与 レベル4 ボーンブラスト", data-field "stat.skill.bone_blast"):
+  // the game's explanation of the skill, and of the short words in it. A skill without an id ("stat.skill.": the skill of the
+  // item's kind, "スキルを付与 レイズシールド") or with one that the data does not have ("stat.skill.new_unlisted_skill") is
+  // found by its name.
+  function grantedSkill(id, text) {
+    if (!grantTable) return null; // data made before 1.4.2
+    const t = normalize(text);
+    const name = normalize((T.grantLine.exec(t) || [])[1] || t);
+    const parts = (grantTable[id] || grantTable[grantNames.get(name)] || []).map((k) => buffTable[k]).filter(Boolean);
+    if (!parts.length) return { n: name, l: [], r: [], missing: true, skillMissing: true };
+    return parts.length > 1 ? { multi: parts } : parts[0];
+  }
+
+  // POE2: a skill that an item grants, as the trade site's data of the item has it: the skill's tags and values (level, cost,
+  // times), its description and the numbers of its level, then the parts of the skill ("コア", "爆発"), each with its numbers.
+  // The page's own data cannot be read, so the data is asked from the site (the address that the page gets its items from),
+  // for up to CONFIG.itemData.batch items of the page at a time, when a row of such a skill is first hovered.
+  const itemData = new Map(); // the trade site's item id -> its data (null: the site does not have it any more)
+  const itemWaits = new Map(); // item id -> the request that gets its data
+  let itemNextAt = 0; // no request before this time (after the site refused one, or one failed)
+
+  // the id of the trade site's item that a row is in
+  function itemId(row) {
+    const r = row.closest('[data-id]');
+    return r ? r.getAttribute('data-id') : '';
+  }
+
+  // asks the site for the data of this item and of the page's other items with a granted skill that it does not have yet
+  function loadItems(first) {
+    const D = CONFIG.itemData;
+    const ids = unique([first, ...[...document.querySelectorAll('[data-id]')].filter((r) => r.querySelector(SKILL_ROW))
+      .map((r) => r.getAttribute('data-id'))]).filter((id) => id && !itemData.has(id) && !itemWaits.has(id)).slice(0, D.batch);
+    if (!ids.length || Date.now() < itemNextAt) return Promise.resolve();
+    const job = (async () => {
+      try {
+        const r = await fetch('/api/trade2/fetch/' + ids.join(',') + '?realm=poe2', { credentials: 'same-origin' });
+        if (!r.ok) {
+          itemNextAt = Date.now() + (r.status === 429 ? Number(r.headers.get('Retry-After')) || D.retrySec : D.failSec) * 1000;
+          return;
+        }
+        const j = await r.json();
+        for (const x of j.result || []) if (x && x.id) itemData.set(x.id, x.item || null);
+        for (const id of ids) if (!itemData.has(id)) itemData.set(id, null); // sold or taken down
+      } catch (e) {
+        itemNextAt = Date.now() + D.failSec * 1000;
+      } finally {
+        for (const id of ids) itemWaits.delete(id);
+      }
+    })();
+    for (const id of ids) itemWaits.set(id, job);
+    return job;
+  }
+
+  // The popup entry of a granted skill's row from the data of its item, or null (no data: the popup shows the skill's
+  // description, see grantedSkill)
+  async function itemSkill(row) {
+    const id = itemId(row);
+    if (!id) return null;
+    if (!itemData.has(id)) {
+      const wait = itemWaits.get(id) || loadItems(id);
+      await Promise.race([wait, new Promise((r) => setTimeout(r, (TEST && TEST.itemWaitMs) || CONFIG.itemData.waitMs))]);
+    }
+    const item = itemData.get(id);
+    return item ? skillOfItem(item, row) : null;
+  }
+
+  // the item's skill of this row: the one with the row's name, or (the row writes another name: "スケルトンウォーリアーミニオン",
+  // the skill "スケルトンウォーリアー") the one in the row's place, as the item's skill rows are in the order of its skills
+  function skillOfItem(item, row) {
+    const skills = (item.socketedItems || []).filter((g) => g && g.gemTabs);
+    const key = (x) => normalize(stripMarkup(String(x || ''))).toLowerCase();
+    const t = normalize(rowText(row));
+    const name = key((T.grantLine.exec(t) || [])[1] || t);
+    let g = skills.find((x) => key(x.typeLine) === name || key(x.baseType) === name);
+    if (!g) {
+      const rows = [...row.closest('[data-id]').querySelectorAll(SKILL_ROW)];
+      g = skills.length === rows.length ? skills[rows.indexOf(row)] : skills.length === 1 ? skills[0] : null;
+    }
+    return g ? itemSkillEntry(g) : null;
+  }
+
+  // A skill as the game shows it (see itemSkill). The first page of its numbers is the skill's own when it has the skill's
+  // name; the other pages are parts of their own, under their names.
+  function itemSkillEntry(g) {
+    const text = (x) => stripMarkup(String(x || '')).replace(/[[\]]/g, '').trim();
+    const lines = (list) => (list || []).flatMap((x) => text(x).split('\n')).map((x) => x.trim()).filter(Boolean);
+    const values = (list) => (list || []).map(propertyText).filter(Boolean);
+    const pages = (g.gemTabs || []).flatMap((tab) => (tab.pages || [])
+      .map((p) => ({ n: text(p.skillName || tab.name), d: values(p.properties), l: lines(p.stats), r: [] })));
+    const main = { n: text(g.typeLine || g.baseType), d: [...values(g.properties), ...lines([g.secDescrText])], l: [], r: [] };
+    if (pages.length && pages[0].n === main.n) {
+      const p = pages.shift();
+      main.d.push(...p.d);
+      main.l = p.l;
+    }
+    const parts = [main, ...pages.filter((p) => p.d.length || p.l.length)];
+    return parts.length > 1 ? { multi: parts } : main;
+  }
+
+  // a value of a skill as the trade site writes it: "レベル: 8", the skill's tags (no value), a form with holes ("{0}")
+  function propertyText(p) {
+    const name = stripMarkup(String((p && p.name) || '')).replace(/[[\]]/g, '').trim();
+    const vals = ((p && p.values) || []).map((v) => stripMarkup(String(v && v[0])).trim());
+    if (p.displayMode === 2) return ''; // a bar (the experience of a gem)
+    if (p.displayMode === 3) return name.replace(/\{(\d+)\}/g, (m, i) => vals[Number(i)] || '');
+    if (!vals.length) return name;
+    return p.displayMode === 1 ? `${vals.join(', ')} ${name}` : `${name}: ${vals.join(', ')}`;
   }
 
   // Any other line: the keystones and skills named in it, and the buffs that its English text names
@@ -2883,7 +3021,7 @@
 
   // the left edge of the text of a line of the trade page (the line's box is as wide as the item)
   function textLeft(row) {
-    const s = row.querySelector('[data-field]') || row.querySelector('.s') || row;
+    const s = textNode(row);
     const range = document.createRange();
     range.selectNodeContents(s);
     const r = range.getBoundingClientRect();
@@ -2901,14 +3039,17 @@
     return rows.slice(lo, hi + 1);
   }
 
-  // Left of the lines (see CONFIG.popupSideGap). First no line is covered, then (a tall popup reaches other items)
-  // only the hovered item's lines are kept free, then only the hovered line (a longer line of the item beside it is
-  // covered at its left end, not whole as below the line); first just below the hovered line, then just above it.
+  // Left of the lines (see CONFIG.popupSideGap), just above the hovered line (CONFIG.popupAbove), keeping all lines free,
+  // or (a tall popup reaches other items) only the hovered item's lines; then just below the line in the same way; then
+  // keeping only the hovered line free (a longer line of the item beside it is covered at its left end, not whole as
+  // above the line). The lines kept free are also the items' names and properties.
   function placeBeside(row, rr, parts, vh, m) {
-    const rows = [...document.querySelectorAll(ROW_SELECTOR)].map((r) => [r, r.getBoundingClientRect()]).filter(([, b]) => b.height > 0);
+    const rows = [...document.querySelectorAll(ROW_SELECTOR + ', ' + ITEM_TEXT)].map((r) => [r, r.getBoundingClientRect()])
+      .filter(([, b]) => b.height > 0);
     const own = itemRows(row, rows);
-    for (const avoid of [rows, own, [[row, rr]]]) {
-      for (const below of [true, false]) if (fitBeside(row, rr, parts, vh, m, avoid, below)) return true;
+    const sides = CONFIG.popupAbove ? [false, true] : [true, false];
+    for (const avoids of [[rows, own], [[[row, rr]]]]) {
+      for (const below of sides) for (const avoid of avoids) if (fitBeside(row, rr, parts, vh, m, avoid, below)) return true;
     }
     return false;
   }
@@ -2932,6 +3073,7 @@
         if (pr.height > vh - m * 2) return false;
       }
       const want = below ? rr.bottom + CONFIG.popupGap : rr.top - CONFIG.popupGap - pr.height;
+      if (!below && CONFIG.popupAbove && want < m) return false; // no room above the line: just below it
       const top = Math.max(m, Math.min(want, vh - m - pr.height));
       // a longer line beside the popup moves it further left
       let edge = right;
@@ -2956,7 +3098,7 @@
     popup.style.top = '0px';
     popup.style.fontSize = '';
     if (placeBeside(row, rr, parts, vh, m)) return;
-    // not enough room left of the lines: just below the line, or just above it
+    // not enough room left of the lines: just above the line, or just below it (CONFIG.popupAbove)
     setColumns(parts, 1);
     popup.style.maxWidth = Math.min(CONFIG.popupMaxWidth, vw - m * 2) + 'px';
     let pr = popup.getBoundingClientRect();
@@ -2975,11 +3117,11 @@
       pr = popup.getBoundingClientRect();
     }
     let left = Math.min(Math.max(rr.left, m), vw - m - pr.width);
-    let top = rr.bottom + CONFIG.popupGap; // normally just below the line
-    if (top + pr.height > vh - m) {
-      const above = rr.top - CONFIG.popupGap - pr.height; // does not fit below: just above the line
-      top = above >= m ? above : Math.max(m, vh - m - pr.height);
-    }
+    const above = rr.top - CONFIG.popupGap - pr.height;
+    const below = rr.bottom + CONFIG.popupGap;
+    let top;
+    if (CONFIG.popupAbove) top = above >= m ? above : below + pr.height <= vh - m ? below : Math.max(m, vh - m - pr.height);
+    else top = below + pr.height <= vh - m ? below : above >= m ? above : Math.max(m, vh - m - pr.height);
     popup.style.left = Math.round(left) + 'px';
     popup.style.top = Math.round(top) + 'px';
   }
@@ -2989,34 +3131,51 @@
   // ---------------------------------------------------------------------------
   // Hover handling (event delegation, so lines added later by the page also work)
   // ---------------------------------------------------------------------------
-  const ROW_SELECTOR = '.item-mod';
+  // The item lines, and (POE2) the skills that an item grants: the trade site writes each of those as one element in the
+  // item's text ("スキルを付与 レベル4 ボーンブラスト"), with the skill's id in its data-field ("stat.skill.bone_blast"); the
+  // skill of the item's kind has no data-field (shields: "スキルを付与 レイズシールド")
+  const SKILL_ROW = '.item-popup__property--skill, [data-field^="stat.skill."]';
+  const ITEM_TEXT = '.item-popup__header-line, .item-property'; // the item's name and properties: kept free, not hovered
+  const ROW_SELECTOR = GAME === 'poe2' ? '.item-mod, ' + SKILL_ROW : '.item-mod';
   let currentRow = null;
   let timer = 0;
 
+  // the element with the row's text: the row itself, if it has the data-field
+  const textNode = (row) => (row.matches('[data-field]') ? row : row.querySelector('[data-field]') || row.querySelector('.s') || row);
+
   function rowText(row) {
-    const s = row.querySelector('[data-field]') || row.querySelector('.s') || row;
     // the text may still have the game's markup ("レベル20[ColdAegis::20|冷気のイージス]をトリガーする")
-    return normalize(stripMarkup(s.textContent || ''));
+    return normalize(stripMarkup(textNode(row).textContent || ''));
   }
 
+  // a granted skill without a data-field: "stat.skill." (no id; it is found by its name, see grantedSkill)
   function rowField(row) {
-    const s = row.querySelector('[data-field]');
-    return s ? s.dataset.field : '';
+    const s = textNode(row);
+    if (s.dataset && s.dataset.field) return s.dataset.field;
+    return GAME === 'poe2' && row.matches(SKILL_ROW) ? 'stat.skill.' : '';
   }
 
+  let hoverToken = 0; // the newest hover: an older one that still waits for an item's data shows nothing
   document.addEventListener('mouseover', (ev) => {
     if (OTHER_LANG) return;
     const row = ev.target instanceof Element ? ev.target.closest(ROW_SELECTOR) : null;
     if (row === currentRow) return;
     clearTimeout(timer);
+    const token = ++hoverToken;
     if (!row) { hidePopup(); return; }
-    timer = setTimeout(() => {
+    timer = setTimeout(async () => {
       let entry;
       if (!table) {
-        if (!/Passive Skill|Allocates|Grants Level|Trigger|Supported by Level|パッシブスキルを1個追加|を割り当てる|スキルを付与|をトリガー|サポートされる/i.test(rowText(row))) { hidePopup(); return; }
+        if (!/Passive Skill|Allocates|Grants Level|Grants Skill|Trigger|Supported by Level|パッシブスキルを1個追加|を割り当てる|スキルを付与|をトリガー|サポートされる/i.test(rowText(row))) { hidePopup(); return; }
         entry = null;
       } else {
         entry = lookup(rowText(row), rowField(row));
+        // POE2: a granted skill as the item's data has it (see itemSkill)
+        if (GAME === 'poe2' && row.matches(SKILL_ROW)) {
+          const skill = await itemSkill(row);
+          if (token !== hoverToken) return;
+          if (skill) entry = skill;
+        }
         if (entry === null) { hidePopup(); return; }
       }
       fillPopup(entry, rowText(row));
@@ -3173,7 +3332,7 @@
   // for testing from the console of a test page
   if (TEST) {
     TEST.api = { updateData, dailyCheck, loadTable, lookup, convertPoe1, convertPoe2, translateStats, buildIndex, GAME, LANG,
-      showHistory, saveHistory, partTitle, fillPopup, placePopup };
+      showHistory, saveHistory, partTitle, fillPopup, placePopup, itemSkill };
   }
 
   // ---------------------------------------------------------------------------
