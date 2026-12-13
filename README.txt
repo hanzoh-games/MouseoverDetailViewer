@@ -24,6 +24,7 @@ Path of Exile と Path of Exile 2 の、両方のトレード画面で使えま�
 ・「ヒット時に敵を灰まみれにする」などの、ゲーム内で説明文が付く言葉(灰まみれ・挑発・透明化・幸運など)が入った行
 ・POE2 のトレード画面では、「オフハンドのヒットはルーンファザーの挑戦を付与する」などの、POE2 特有の言葉(ルーンファザーの挑戦・ルーンワード・余震など)が入った行
 ・POE2 のトレード画面では、「ソウルモッドをロールできるようになる」などの行(付く可能性があるモッドの一覧を表示します)
+・POE2 のトレード画面では、「スキルを付与 レベル4 ボーンブラスト」などの行(スキルのタグ・レベル・コスト・キャストタイム・説明と、そのレベルの数値を表示します)
 ・ジェム・チンキなどのアイテムで、上のような名前・言葉が入った行
 
 
@@ -97,7 +98,7 @@ Mouseover Detail Viewer が新しくなると、Tampermonkey が自動で入れ�
 
 ■ データについて
 
-Mouseover Detail Viewer にはゲームデータが入っていません。「効果データ ★」を押した時に、利用者のブラウザが次の公開データを取得します。取得するのは公開データだけで、利用者の情報をどこかへ送ることはありません。トレード画面では、表示されている文を読むだけで、検索・売買などの操作は一切しません。
+Mouseover Detail Viewer にはゲームデータが入っていません。「効果データ ★」を押した時に、利用者のブラウザが次の公開データを取得します。取得するのは公開データだけで、利用者の情報をどこかへ送ることはありません。トレード画面では、表示されている文を読むだけで、検索・売買などの操作は一切しません。ただし、POE2 のトレード画面で「スキルを付与」の行にマウスカーソルを重ねると、トレードサイトから表示されているアイテムのデータを取得し、スキルの詳細を表示します。
 
 ・RePoE(パッシブ・スキル・アイテムの文の翻訳): https://github.com/repoe-fork
 ・grindinggear/skilltree-export(公式パッシブスキルツリーのデータ): https://github.com/grindinggear/skilltree-export
@@ -130,6 +131,7 @@ This can be used on both the Path of Exile and Path of Exile 2 trade sites.
 ・Lines with a game word that has a reminder in the game (Covered in Ash, Taunt, Phasing, Lucky, ...), such as "Cover Enemies in Ash"
 ・On the POE2 trade page, lines with words specific to POE2 (Runefather's Challenge, Runic Ward, Aftershocks, ...), such as "Off-hand Hits inflict Runefather's Challenge"
 ・On the POE2 trade page, lines such as "Can roll Soul modifiers" (the modifiers that can appear are listed)
+・On the POE2 trade page, lines such as "Grants Skill Level 4 Bone Blast" (the skill's tags, level, cost, cast time, description and the values for its level are shown)
 ・Lines of items such as gems and tinctures that contain a name or word like those above
 
 
@@ -203,7 +205,7 @@ When Mouseover Detail Viewer is updated, Tampermonkey replaces it automatically 
 
 ■ Data
 
-Mouseover Detail Viewer includes no game data. When you click "Detail data ★", your browser downloads the public data below. It only downloads public data, and nothing about you is sent anywhere. On the trade page it only reads the shown text, and never searches, buys or sells.
+Mouseover Detail Viewer includes no game data. When you click "Detail data ★", your browser downloads the public data below. It only downloads public data, and nothing about you is sent anywhere. On the trade page it only reads the shown text, and never searches, buys or sells. However, when you hover a "Grants Skill" line on the POE2 trade page, it gets the data of the shown items from the trade site, to show the skill in detail.
 
 ・RePoE (translations of passive, skill and item texts): https://github.com/repoe-fork
 ・grindinggear/skilltree-export (the official passive skill tree data): https://github.com/grindinggear/skilltree-export

@@ -9,6 +9,15 @@ Mouseover Detail Viewer 更新内容
 ・日本語画面と英語画面の両方を使う時は、それぞれの画面で③を行ってください。
 
 
+■ 1.4.2(1.4.1 からの更新内容)
+
+【追加内容】
+・POE2 のトレード画面で、「スキルを付与」の行にマウスカーソルを重ねると、スキルの詳細(タグ・レベル・コスト・キャストタイム・説明と、そのレベルの数値)が表示されるようになりました。
+
+【変更点】
+・ポップアップが表示される位置が、マウスカーソルを重ねた行の上側になりました(上にスペースがない場合は、行の下側になります)。
+
+
 ■ 1.4.1(1.4.0 からの更新内容)
 
 【変更点】
@@ -57,6 +66,15 @@ English
 ② On a trade page that is already open, press F5 to reload it
 ③ Click "Detail data ★ New data available" blinking at the bottom right of the trade page
 ・If you use both the Japanese and the English trade pages, do step ③ on each of them.
+
+
+■ 1.4.2 (updates since 1.4.1)
+
+【Additions】
+・On the POE2 trade page, hovering a "Grants Skill" line now shows the skill in detail: its tags, level, cost, cast time, description and the values for its level.
+
+【Changes】
+・The popup is now shown above the hovered line (below it when there is no room above).
 
 
 ■ 1.4.1 (updates since 1.4.0)
